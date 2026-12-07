@@ -15,6 +15,7 @@ import { downloadAndroidProjectZip } from '../utils/androidProjectZip';
 import { formatDateHindi } from '../utils/timerMath';
 
 const LS_GITHUB_REPO_KEY = 'pumpset_github_repo_v1';
+const DEFAULT_GITHUB_REPO = 'annupasiai-byte/PumpSet-Management';
 
 interface GitHubApkReleaseInfo {
   repoSlug: string;
@@ -61,12 +62,12 @@ export const ApkDownloadModal: React.FC<ApkDownloadModalProps> = ({ onClose, onN
   const { isInstallable, isInstalled, install } = usePWAInstall();
   const [copied, setCopied] = useState(false);
 
-  // GitHub Release APK lookup state
+  // GitHub Release APK lookup state (pre-configured to annupasiai-byte/PumpSet-Management)
   const [repoInput, setRepoInput] = useState<string>(() => {
     try {
-      return localStorage.getItem(LS_GITHUB_REPO_KEY) || '';
+      return localStorage.getItem(LS_GITHUB_REPO_KEY) || DEFAULT_GITHUB_REPO;
     } catch {
-      return '';
+      return DEFAULT_GITHUB_REPO;
     }
   });
   const [loadingRelease, setLoadingRelease] = useState(false);
