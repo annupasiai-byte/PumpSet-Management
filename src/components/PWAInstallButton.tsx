@@ -33,7 +33,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           className="w-full inline-flex items-center justify-center gap-2.5 min-h-[52px] px-5 py-3 rounded-xl bg-emerald-700 text-white text-base font-semibold hover:bg-emerald-800 active:scale-[0.99] transition-all whitespace-nowrap cursor-pointer"
         >
           <Smartphone className="w-5 h-5 shrink-0" />
-          <span>Android APK डाउनलोड / मोबाइल में इंस्टॉल करें</span>
+          <span>GitHub से APK डाउनलोड / मोबाइल में इंस्टॉल करें</span>
         </button>
       )}
 

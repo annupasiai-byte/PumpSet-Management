@@ -1,7 +1,8 @@
 /**
  * Standards-compliant pure TypeScript ZIP builder (Store method + IEEE 802.3 CRC-32)
- * Generates a ready-to-compile Android Studio (Kotlin + Gradle) + GitHub Actions APK project
- * for PumpSet Manager with full offline WebView, IndexedDB, localStorage, and file export support.
+ * Generates a ready-to-push Android Studio (Kotlin + Gradle) project with a complete
+ * GitHub Actions workflow that builds the debug APK, uploads the Actions artifact,
+ * and publishes the directly downloadable .apk under GitHub Releases.
  */
 
 const CRC32_TABLE = (() => {
@@ -50,13 +51,12 @@ export function createZipBytes(entries: ZipEntry[]): Uint8Array {
     const dataBytes = encoder.encode(entry.content);
     const checksum = crc32(dataBytes);
 
-    // Local file header (30 bytes + filename)
     const localHeader = new Uint8Array(30 + nameBytes.length);
     const lv = new DataView(localHeader.buffer);
-    lv.setUint32(0, 0x04034b50, true); // Local header signature
-    lv.setUint16(4, 20, true); // Version needed
-    lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
-    lv.setUint16(8, 0, true); // Store (no compression)
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
     lv.setUint16(10, dosTime, true);
     lv.setUint16(12, dosDate, true);
     lv.setUint32(14, checksum, true);
@@ -68,14 +68,13 @@ export function createZipBytes(entries: ZipEntry[]): Uint8Array {
 
     localParts.push(localHeader, dataBytes);
 
-    // Central directory header (46 bytes + filename)
     const centralHeader = new Uint8Array(46 + nameBytes.length);
     const cv = new DataView(centralHeader.buffer);
-    cv.setUint32(0, 0x02014b50, true); // Central header signature
-    cv.setUint16(4, 20, true); // Version made by
-    cv.setUint16(6, 20, true); // Version needed
-    cv.setUint16(8, 0x0800, true); // UTF-8 flag
-    cv.setUint16(10, 0, true); // Store
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
     cv.setUint16(12, dosTime, true);
     cv.setUint16(14, dosDate, true);
     cv.setUint32(16, checksum, true);
@@ -96,7 +95,6 @@ export function createZipBytes(entries: ZipEntry[]): Uint8Array {
 
   const centralSize = centralParts.reduce((sum, p) => sum + p.length, 0);
 
-  // End of central directory record (22 bytes)
   const eocd = new Uint8Array(22);
   const ev = new DataView(eocd.buffer);
   ev.setUint32(0, 0x06054b50, true);
@@ -130,24 +128,43 @@ export function buildAndroidStudioProjectEntries(appUrl: string): ZipEntry[] {
   return [
     {
       path: 'PumpSetManager-Android/README.txt',
-      content: `PumpSet Manager — Android APK Project
-======================================
+      content: `PumpSet Manager — GitHub Auto-APK & Android Studio Project
+============================================================
 
 App URL: ${safeUrl}
 
-तरीका 1: Android Studio से APK बनाएं
+तरीका 1: GitHub Releases से सीधे फ़ोन पर .APK डाउनलोड करें (सबसे आसान)
+-----------------------------------------------------------------------
+1. GitHub पर एक नया public repository बनाएं (उदा. pumpset-manager)।
+2. इस ZIP के अंदर की सभी फ़ाइलें (सहित .github/workflows/build-apk.yml) main branch में push करें।
+3. GitHub Actions अपने आप debug APK बनाएगा और GitHub Releases में पब्लिश कर देगा।
+4. PumpSet Manager ऐप में "APK डाउनलोड" खोलें -> अपना GitHub repo (username/repo-name) डालें ->
+   सीधे असली .apk फ़ाइल डाउनलोड करें!
+
+तरीका 2: Android Studio से APK बनाएं
 -----------------------------------
 1. Android Studio खोलें -> Open -> "PumpSetManager-Android" फ़ोल्डर चुनें।
-2. Gradle sync पूरा होने दें।
-3. ऊपर मेनू में Build -> Build Bundle(s) / APK(s) -> Build APK(s) पर क्लिक करें।
-4. तैयार APK यहाँ मिलेगा:
-   app/build/outputs/apk/debug/app-debug.apk
+2. Build -> Build Bundle(s) / APK(s) -> Build APK(s) पर क्लिक करें।
+3. तैयार APK: app/build/outputs/apk/debug/app-debug.apk
+`,
+    },
+    {
+      path: 'PumpSetManager-Android/gradle/libs.versions.toml',
+      content: `[versions]
+agp = "8.5.2"
+kotlin = "1.9.24"
+coreKtx = "1.13.1"
+appcompat = "1.7.0"
+webkit = "1.11.0"
 
-तरीका 2: बिना Android Studio के GitHub पर APK बनाएं
----------------------------------------------------
-1. इस फ़ोल्डर को एक GitHub repository में अपलोड करें।
-2. GitHub में "Actions" टैब खोलें -> "Build PumpSet Manager APK" चलाएँ।
-3. 2 मिनट में Artifacts से "PumpSetManager-debug-apk" डाउनलोड करें और Android फ़ोन में इंस्टॉल करें।
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 `,
     },
     {
@@ -173,8 +190,8 @@ include(":app")
     {
       path: 'PumpSetManager-Android/build.gradle.kts',
       content: `plugins {
-    id("com.android.application") version "8.5.2" apply false
-    id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+    alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.kotlin.android) apply false
 }
 `,
     },
@@ -189,8 +206,8 @@ android.nonTransitiveRClass=true
     {
       path: 'PumpSetManager-Android/app/build.gradle.kts',
       content: `plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
 }
 
 android {
@@ -226,9 +243,9 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("androidx.webkit:webkit:1.11.0")
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.webkit)
 }
 `,
     },
@@ -338,32 +355,158 @@ class MainActivity : AppCompatActivity() {
     },
     {
       path: 'PumpSetManager-Android/.github/workflows/build-apk.yml',
-      content: `name: Build PumpSet Manager APK
+      content: `name: Build and Publish Debug APK
 
 on:
-  workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
-  build:
+  build-debug-apk:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Temurin Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+          java-version: '17'
+
+      - name: Verify Java environment
+        run: |
+          java -version
+          echo "JAVA_HOME=$JAVA_HOME"
+          JAVA_MAJOR=$(java -version 2>&1 | awk -F '["._]' '/version/ {print ($2 == "1" ? $3 : $2); exit}')
+          if [ -z "$JAVA_MAJOR" ]; then
+            echo "::error::Could not detect active Java major version."
+            exit 1
+          fi
+          if [ "$JAVA_MAJOR" -lt 17 ]; then
+            echo "::error::Java 17 or newer is required, found Java $JAVA_MAJOR."
+            exit 1
+          fi
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.7
-      - name: Build Debug APK
-        run: gradle assembleDebug
-      - name: Upload APK
+          gradle-version: '8.7'
+
+      - name: Create temporary debug keystore
+        run: |
+          if [ ! -f "./debug.keystore" ]; then
+            "$JAVA_HOME/bin/keytool" -genkeypair -v \\
+              -keystore ./debug.keystore \\
+              -storepass android \\
+              -alias androiddebugkey \\
+              -keypass android \\
+              -dname "CN=Android Debug,O=Android,C=US" \\
+              -keyalg RSA \\
+              -keysize 2048 \\
+              -validity 10000
+          fi
+          if [ ! -f "./debug.keystore" ]; then
+            echo "::error::Failed to create ./debug.keystore"
+            exit 1
+          fi
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --stacktrace --no-daemon
+
+      - name: Verify debug APK
+        run: |
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_PATH" ] || [ ! -s "$APK_PATH" ]; then
+            echo "::error::Expected debug APK not found or empty: $APK_PATH"
+            if [ -d "app/build/outputs/apk" ]; then
+              find app/build/outputs/apk -type f -name "*.apk"
+            fi
+            exit 1
+          fi
+          echo "Verified APK: $APK_PATH"
+
+      - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PumpSetManager-debug-apk
+          name: app-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Prepare APK release asset
+        id: prepare_asset
+        run: |
+          SAFE_REPO=$(echo "\${GITHUB_REPOSITORY##*/}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9._-]/-/g')
+          ASSET_DIR=$(mktemp -d)
+          ASSET_NAME="\${SAFE_REPO}-debug-build-\${GITHUB_RUN_NUMBER}.apk"
+          ASSET_PATH="\${ASSET_DIR}/\${ASSET_NAME}"
+          cp "app/build/outputs/apk/debug/app-debug.apk" "$ASSET_PATH"
+          echo "asset_path=\${ASSET_PATH}" >> "$GITHUB_OUTPUT"
+          echo "asset_name=\${ASSET_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish APK to GitHub Releases
+        id: publish_release
+        continue-on-error: true
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          gh --version
+          ASSET_PATH="\${{ steps.prepare_asset.outputs.asset_path }}"
+          if [ ! -f "$ASSET_PATH" ] || [ ! -s "$ASSET_PATH" ] || [[ "$ASSET_PATH" != *.apk ]]; then
+            echo "::error::Prepared APK release asset is missing or invalid."
+            exit 1
+          fi
+          TAG="debug-apk-build-\${GITHUB_RUN_NUMBER}-\${GITHUB_RUN_ATTEMPT}"
+          TITLE="Debug APK Build #\${GITHUB_RUN_NUMBER}"
+          NOTES="Automatically generated debug APK built by GitHub Actions.
+
+          - Run number: \${GITHUB_RUN_NUMBER}
+          - Run attempt: \${GITHUB_RUN_ATTEMPT}
+          - Commit SHA: \${GITHUB_SHA}
+          - Purpose: Testing build only (not a Play Store production release)
+          - Signing: Signed only with a temporary debug keystore"
+          gh release create "$TAG" "$ASSET_PATH" \\
+            --target "$GITHUB_SHA" \\
+            --title "$TITLE" \\
+            --notes "$NOTES" \\
+            --latest
+          echo "release_tag=\${TAG}" >> "$GITHUB_OUTPUT"
+          echo "release_title=\${TITLE}" >> "$GITHUB_OUTPUT"
+
+      - name: Report APK download result
+        if: always()
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          if [ "\${{ steps.publish_release.outcome }}" = "success" ]; then
+            TAG="\${{ steps.publish_release.outputs.release_tag }}"
+            TITLE="\${{ steps.publish_release.outputs.release_title }}"
+            ASSET_NAME="\${{ steps.prepare_asset.outputs.asset_name }}"
+            URL=$(gh release view "$TAG" --json url --jq .url)
+            echo "Release Tag: $TAG"
+            echo "Release Title: $TITLE"
+            echo "Release URL: $URL"
+            echo "APK Asset: $ASSET_NAME"
+            {
+              echo "### Debug APK Published"
+              echo "- **Release:** [$TITLE]($URL)"
+              echo "- **APK File:** \`$ASSET_NAME\` (download directly from the release **Assets** section)"
+              echo "- **Backup Artifact:** \`app-debug-apk\` is also available in GitHub Actions artifacts."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::GitHub Release publishing failed, but the debug APK build and artifact upload succeeded."
+            {
+              echo "### Debug APK Build Succeeded (Release Publishing Failed)"
+              echo "- The APK build completed successfully."
+              echo "- Download backup artifact \`app-debug-apk\` from the GitHub Actions run page."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 `,
     },
   ];
