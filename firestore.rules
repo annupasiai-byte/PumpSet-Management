@@ -1,0 +1,505 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        (request.auth.token.phone_number is string && request.auth.token.phone_number.size() >= 8)
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function parentAccountExists(userId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function farmerExists(userId, farmerId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId)/farmers/$(farmerId));
+    }
+
+    function isValidSegments(segments) {
+      return segments is list &&
+        segments.size() <= 100 &&
+        (
+          segments.size() == 0 ||
+          (
+            segments[0] is map &&
+            segments[0].keys().hasAll(['startedAt', 'stoppedAt']) &&
+            segments[0].keys().hasOnly(['startedAt', 'stoppedAt']) &&
+            segments[0].startedAt is int &&
+            segments[0].startedAt > 0 &&
+            (segments[0].stoppedAt == null || (segments[0].stoppedAt is int && segments[0].stoppedAt >= segments[0].startedAt))
+          )
+        );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'operatorName',
+          'serviceIntervalHours',
+          'initialEngineHoursOffset',
+          'lastServiceEngineHours',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'displayName',
+          'operatorName',
+          'phone',
+          'email',
+          'serviceIntervalHours',
+          'initialEngineHoursOffset',
+          'lastServiceEngineHours',
+          'lastSyncedAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.operatorName is string && data.operatorName.size() >= 1 && data.operatorName.size() <= 100 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 24)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        (data.serviceIntervalHours == 100 || data.serviceIntervalHours == 150) &&
+        data.initialEngineHoursOffset is number && data.initialEngineHoursOffset >= 0 && data.initialEngineHoursOffset <= 1000000 &&
+        data.lastServiceEngineHours is number && data.lastServiceEngineHours >= 0 && data.lastServiceEngineHours <= 1000000 &&
+        (!('lastSyncedAt' in data) || (data.lastSyncedAt is int && data.lastSyncedAt >= 0)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFarmer(data, userId, farmerId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'name',
+          'village',
+          'fieldId',
+          'landGunta',
+          'hourlyRate',
+          'openingBalance',
+          'phone',
+          'createdAtMs',
+          'updatedAtMs',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'name',
+          'village',
+          'fieldId',
+          'landGunta',
+          'hourlyRate',
+          'openingBalance',
+          'phone',
+          'createdAtMs',
+          'updatedAtMs',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id == farmerId &&
+        isValidId(data.id) &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.village is string && data.village.size() <= 120 &&
+        data.fieldId is string && data.fieldId.size() <= 120 &&
+        data.landGunta is number && data.landGunta >= 0 && data.landGunta <= 100000 &&
+        data.hourlyRate is number && data.hourlyRate > 0 && data.hourlyRate <= 100000 &&
+        data.openingBalance is number && data.openingBalance >= -10000000 && data.openingBalance <= 10000000 &&
+        data.phone is string && data.phone.size() <= 24 &&
+        data.createdAtMs is int && data.createdAtMs > 0 &&
+        data.updatedAtMs is int && data.updatedAtMs > 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSession(data, userId, sessionId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'farmerId',
+          'farmerName',
+          'village',
+          'fieldId',
+          'hourlyRate',
+          'startedAt',
+          'finishedAt',
+          'segments',
+          'totalRunningSeconds',
+          'totalPausedSeconds',
+          'totalAmount',
+          'notes',
+          'status',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'farmerId',
+          'farmerName',
+          'village',
+          'fieldId',
+          'hourlyRate',
+          'startedAt',
+          'finishedAt',
+          'segments',
+          'totalRunningSeconds',
+          'totalPausedSeconds',
+          'totalAmount',
+          'notes',
+          'status',
+          'createdAt'
+        ]) &&
+        data.id == sessionId &&
+        isValidId(data.id) &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        isValidId(data.farmerId) &&
+        data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 120 &&
+        data.village is string && data.village.size() <= 120 &&
+        data.fieldId is string && data.fieldId.size() <= 120 &&
+        data.hourlyRate is number && data.hourlyRate > 0 && data.hourlyRate <= 100000 &&
+        data.startedAt is int && data.startedAt > 0 &&
+        data.finishedAt is int && data.finishedAt >= data.startedAt &&
+        isValidSegments(data.segments) &&
+        data.totalRunningSeconds is int && data.totalRunningSeconds >= 0 && data.totalRunningSeconds <= 31536000 &&
+        data.totalPausedSeconds is int && data.totalPausedSeconds >= 0 && data.totalPausedSeconds <= 31536000 &&
+        data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 10000000 &&
+        data.notes is string && data.notes.size() <= 300 &&
+        data.status == 'completed' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPayment(data, userId, paymentId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'farmerId',
+          'farmerName',
+          'amount',
+          'date',
+          'method',
+          'note',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'farmerId',
+          'farmerName',
+          'amount',
+          'date',
+          'method',
+          'note',
+          'sessionId',
+          'createdAt'
+        ]) &&
+        data.id == paymentId &&
+        isValidId(data.id) &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        isValidId(data.farmerId) &&
+        data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 120 &&
+        data.amount is number && data.amount > 0 && data.amount <= 10000000 &&
+        data.date is int && data.date > 0 &&
+        (data.method == 'cash' || data.method == 'upi' || data.method == 'bank') &&
+        data.note is string && data.note.size() <= 300 &&
+        (!('sessionId' in data) || (data.sessionId is string && data.sessionId.size() <= 128)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidService(data, userId, serviceId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'date',
+          'engineHoursAtService',
+          'workDone',
+          'cost',
+          'notes',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'date',
+          'engineHoursAtService',
+          'workDone',
+          'cost',
+          'notes',
+          'createdAt'
+        ]) &&
+        data.id == serviceId &&
+        isValidId(data.id) &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.date is int && data.date > 0 &&
+        data.engineHoursAtService is number && data.engineHoursAtService >= 0 && data.engineHoursAtService <= 1000000 &&
+        data.workDone is string && data.workDone.size() >= 1 && data.workDone.size() <= 300 &&
+        data.cost is number && data.cost >= 0 && data.cost <= 10000000 &&
+        data.notes is string && data.notes.size() <= 300 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidActiveTimer(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'active',
+          'status',
+          'sessionId',
+          'farmerId',
+          'farmerName',
+          'village',
+          'fieldId',
+          'hourlyRate',
+          'createdAtMs',
+          'segments',
+          'notes',
+          'deviceId',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'active',
+          'status',
+          'sessionId',
+          'farmerId',
+          'farmerName',
+          'village',
+          'fieldId',
+          'hourlyRate',
+          'createdAtMs',
+          'segments',
+          'notes',
+          'deviceId',
+          'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.active is bool &&
+        (
+          (data.active == false && data.status == 'idle') ||
+          (data.active == true && (data.status == 'running' || data.status == 'paused'))
+        ) &&
+        data.sessionId is string && data.sessionId.size() <= 128 &&
+        data.farmerId is string && data.farmerId.size() <= 128 &&
+        data.farmerName is string && data.farmerName.size() <= 120 &&
+        data.village is string && data.village.size() <= 120 &&
+        data.fieldId is string && data.fieldId.size() <= 120 &&
+        data.hourlyRate is number && data.hourlyRate >= 0 && data.hourlyRate <= 100000 &&
+        data.createdAtMs is int && data.createdAtMs >= 0 &&
+        isValidSegments(data.segments) &&
+        data.notes is string && data.notes.size() <= 300 &&
+        data.deviceId is string && data.deviceId.size() >= 1 && data.deviceId.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Account Document (PII isolated strictly to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isVerifiedOwner(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isVerifiedOwner(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'email', 'operatorName', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['serviceIntervalHours', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['initialEngineHoursOffset', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastServiceEngineHours', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['serviceIntervalHours', 'initialEngineHoursOffset', 'lastServiceEngineHours', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastSyncedAt', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      // 2. Farmers Subcollection
+      match /farmers/{farmerId} {
+        allow get: if isValidId(userId) && isValidId(farmerId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(farmerId) &&
+          isVerifiedOwner(userId) &&
+          isValidFarmer(incoming(), userId, farmerId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentAccountExists(userId);
+        allow update: if isValidId(userId) &&
+          isValidId(farmerId) &&
+          isVerifiedOwner(userId) &&
+          isValidFarmer(incoming(), userId, farmerId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().createdAtMs == existing().createdAtMs &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'village',
+            'fieldId',
+            'landGunta',
+            'hourlyRate',
+            'openingBalance',
+            'phone',
+            'updatedAtMs',
+            'updatedAt'
+          ]) &&
+          parentAccountExists(userId);
+        allow delete: if false;
+      }
+
+      // 3. Completed Irrigation Sessions Subcollection (Immutable Financial Ledger)
+      match /sessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(sessionId) &&
+          isVerifiedOwner(userId) &&
+          isValidSession(incoming(), userId, sessionId) &&
+          incoming().createdAt == request.time &&
+          parentAccountExists(userId) &&
+          farmerExists(userId, incoming().farmerId);
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // 4. Payments Subcollection (Immutable Financial Audit Log)
+      match /payments/{paymentId} {
+        allow get: if isValidId(userId) && isValidId(paymentId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(paymentId) &&
+          isVerifiedOwner(userId) &&
+          isValidPayment(incoming(), userId, paymentId) &&
+          incoming().createdAt == request.time &&
+          parentAccountExists(userId) &&
+          farmerExists(userId, incoming().farmerId);
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // 5. Engine Service Records Subcollection (Immutable Maintenance History)
+      match /services/{serviceId} {
+        allow get: if isValidId(userId) && isValidId(serviceId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(serviceId) &&
+          isVerifiedOwner(userId) &&
+          isValidService(incoming(), userId, serviceId) &&
+          incoming().createdAt == request.time &&
+          parentAccountExists(userId);
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // 6. Single Active Timer Lock (Cross-Device Recovery & Duplicate Prevention)
+      match /runtime/{docId} {
+        allow get: if isValidId(userId) && docId == 'activeTimer' && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId) &&
+          docId == 'activeTimer' &&
+          isVerifiedOwner(userId) &&
+          isValidActiveTimer(incoming(), userId) &&
+          incoming().updatedAt == request.time &&
+          parentAccountExists(userId);
+        allow update: if isValidId(userId) &&
+          docId == 'activeTimer' &&
+          isVerifiedOwner(userId) &&
+          isValidActiveTimer(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time &&
+          (
+            // Action: Start new session (only from idle — prevents duplicate concurrent sessions)
+            (
+              existing().active == false &&
+              incoming().active == true &&
+              incoming().status == 'running' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'active', 'status', 'sessionId', 'farmerId', 'farmerName',
+                'village', 'fieldId', 'hourlyRate', 'createdAtMs', 'segments',
+                'notes', 'deviceId', 'updatedAt'
+              ])
+            ) ||
+            // Action: Pause running session
+            (
+              existing().active == true &&
+              existing().status == 'running' &&
+              incoming().active == true &&
+              incoming().status == 'paused' &&
+              incoming().sessionId == existing().sessionId &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'segments', 'deviceId', 'updatedAt'
+              ])
+            ) ||
+            // Action: Resume paused session
+            (
+              existing().active == true &&
+              existing().status == 'paused' &&
+              incoming().active == true &&
+              incoming().status == 'running' &&
+              incoming().sessionId == existing().sessionId &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'segments', 'deviceId', 'updatedAt'
+              ])
+            ) ||
+            // Action: Finish or clear active session back to idle
+            (
+              existing().active == true &&
+              incoming().active == false &&
+              incoming().status == 'idle' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'active', 'status', 'sessionId', 'farmerId', 'farmerName',
+                'village', 'fieldId', 'hourlyRate', 'createdAtMs', 'segments',
+                'notes', 'deviceId', 'updatedAt'
+              ])
+            )
+          ) &&
+          parentAccountExists(userId);
+        allow delete: if false;
+      }
+    }
+  }
+}

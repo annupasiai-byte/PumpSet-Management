@@ -1,0 +1,6 @@
+{
+  "name": "PumpSet Manager",
+  "description": "कृषि सिंचाई (पानी लगाने), इंजन घंटे, किसान खाता, ऑटोमैटिक भुगतान और सर्विस रिमाइंडर के लिए ऑफ़लाइन ऐप।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

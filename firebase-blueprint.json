@@ -1,0 +1,465 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private operator cloud account profile and engine service settings.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "operatorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "serviceIntervalHours": {
+          "type": "number",
+          "enum": [100, 150]
+        },
+        "initialEngineHoursOffset": {
+          "type": "number"
+        },
+        "lastServiceEngineHours": {
+          "type": "number"
+        },
+        "lastSyncedAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "operatorName",
+        "serviceIntervalHours",
+        "initialEngineHoursOffset",
+        "lastServiceEngineHours",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Farmer": {
+      "title": "Farmer",
+      "description": "Individual farmer customer profile with custom hourly irrigation rate and opening balance.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "village": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "fieldId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "landGunta": {
+          "type": "number"
+        },
+        "hourlyRate": {
+          "type": "number"
+        },
+        "openingBalance": {
+          "type": "number"
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "updatedAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "village",
+        "fieldId",
+        "landGunta",
+        "hourlyRate",
+        "openingBalance",
+        "phone",
+        "createdAtMs",
+        "updatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IrrigationSession": {
+      "title": "IrrigationSession",
+      "description": "Completed immutable irrigation work record with exact start/stop/resume segments and calculated payment.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "farmerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "farmerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "village": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "fieldId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "hourlyRate": {
+          "type": "number"
+        },
+        "startedAt": {
+          "type": "number"
+        },
+        "finishedAt": {
+          "type": "number"
+        },
+        "segments": {
+          "type": "array",
+          "description": "Bounded list of up to 100 START/STOP timestamp segment maps."
+        },
+        "totalRunningSeconds": {
+          "type": "number"
+        },
+        "totalPausedSeconds": {
+          "type": "number"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "farmerId",
+        "farmerName",
+        "village",
+        "fieldId",
+        "hourlyRate",
+        "startedAt",
+        "finishedAt",
+        "segments",
+        "totalRunningSeconds",
+        "totalPausedSeconds",
+        "totalAmount",
+        "notes",
+        "status",
+        "createdAt"
+      ]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Immutable customer payment transaction (partial or full).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "farmerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "farmerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "amount": {
+          "type": "number"
+        },
+        "date": {
+          "type": "number"
+        },
+        "method": {
+          "type": "string",
+          "enum": ["cash", "upi", "bank"]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "farmerId",
+        "farmerName",
+        "amount",
+        "date",
+        "method",
+        "note",
+        "createdAt"
+      ]
+    },
+    "ServiceRecord": {
+      "title": "ServiceRecord",
+      "description": "Immutable engine maintenance and service record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "number"
+        },
+        "engineHoursAtService": {
+          "type": "number"
+        },
+        "workDone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "cost": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "date",
+        "engineHoursAtService",
+        "workDone",
+        "cost",
+        "notes",
+        "createdAt"
+      ]
+    },
+    "ActiveTimer": {
+      "title": "ActiveTimer",
+      "description": "Single active engine session lock for cross-device recovery and duplicate session prevention.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["idle", "running", "paused"]
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "farmerId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "farmerName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "village": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "fieldId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "hourlyRate": {
+          "type": "number"
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "segments": {
+          "type": "array"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "deviceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "active",
+        "status",
+        "sessionId",
+        "farmerId",
+        "farmerName",
+        "village",
+        "fieldId",
+        "hourlyRate",
+        "createdAtMs",
+        "segments",
+        "notes",
+        "deviceId",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private operator profile and engine settings isolated strictly to owner."
+    },
+    "/users/{userId}/farmers/{farmerId}": {
+      "schema": { "$ref": "#/entities/Farmer" },
+      "description": "Operator's private list of farmers."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/IrrigationSession" },
+      "description": "Operator's immutable completed irrigation sessions."
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Operator's immutable customer payment records."
+    },
+    "/users/{userId}/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceRecord" },
+      "description": "Operator's immutable engine service maintenance history."
+    },
+    "/users/{userId}/runtime/activeTimer": {
+      "schema": { "$ref": "#/entities/ActiveTimer" },
+      "description": "Single active engine session document ensuring only one session runs across all logged-in phones."
+    }
+  }
+}
